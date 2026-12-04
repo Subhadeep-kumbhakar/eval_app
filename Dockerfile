@@ -41,16 +41,13 @@ WORKDIR /app
 
 # Copy application source modules
 COPY api/ ./api/
-COPY auth/ ./auth/
 COPY config/ ./config/
-COPY database/ ./database/
 COPY evaluation/ ./evaluation/
 COPY generation/ ./generation/
 COPY pdf_processing/ ./pdf_processing/
 COPY rag/ ./rag/
 COPY storage/ ./storage/
 COPY tasks/ ./tasks/
-COPY utils/ ./utils/
 COPY requirements.txt .
 
 # Pre-download the sentence-transformer embedding model so the container is ready instantly

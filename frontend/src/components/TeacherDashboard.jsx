@@ -1,8 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { 
-  Plus, Users, ClipboardList, BarChart3, ArrowRight, 
-  BookOpen, Sparkles, Clock, Compass, Layers, CheckCircle 
-} from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Plus, ArrowRight, BookOpen } from 'lucide-react';
 import { Card, Badge, Button, SectionTitle, Skeleton, EmptyState } from './ui';
 
 export default function TeacherDashboard({ 
@@ -12,7 +9,6 @@ export default function TeacherDashboard({
   onCreate, 
   onCreateExam, 
   onViewExam, 
-  onStudents, 
   onResults 
 }) {
   const handleCreate = onCreate || onCreateExam;

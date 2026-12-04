@@ -1,8 +1,8 @@
-import React, { useMemo, useState } from 'react';
-import { Users, Search, Mail, GraduationCap, UserCheck, TrendingUp } from 'lucide-react';
-import { Card, Badge, Button, SectionTitle, EmptyState, Avatar } from './ui';
+import { useMemo, useState } from 'react';
+import { Users, Search } from 'lucide-react';
+import { Badge, EmptyState } from './ui';
 
-export default function Students({ exams, submissions }) {
+export default function Students({ submissions }) {
   const subs = submissions || [];
   const [q, setQ] = useState('');
 

@@ -469,8 +469,8 @@ def parse_exam_requirements(
             """
 
             response_text = None
-            candidate_models = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-flash-latest"]
-            for model_name in candidate_models:
+            from generation.llm_client import candidate_models
+            for model_name in candidate_models():
                 try:
                     logger.info("Calling Gemini model '%s' for requirement parsing...", model_name)
                     response = client.models.generate_content(

@@ -18,6 +18,7 @@ celery_app = Celery(
         "tasks.embedding_tasks",
         "tasks.evaluation_tasks",
         "tasks.exam_tasks",
+        "tasks.pattern_tasks",
     ],
 )
 

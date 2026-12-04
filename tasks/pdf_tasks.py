@@ -4,6 +4,11 @@ import logging
 from tasks.celery_app import celery_app
 from tasks.helpers import update_job_status
 from pdf_processing.extractor import extract_text_from_pdf
+from storage.local import default_storage
+
+# Celery results live in Redis. Only a short preview goes there; the full text is
+# written to storage and referenced by path.
+RESULT_PREVIEW_CHARS = 2000
 
 logger = logging.getLogger("eval_app.tasks.pdf")
 
@@ -54,7 +59,7 @@ def extract_pdf_task(self, task_job_id: int, file_path: str, max_pages: int = 10
     )
 
     try:
-        extracted_text = extract_text_from_pdf(file_path, max_pages=max_pages)
+        extracted_text = extract_text_from_pdf(file_path, max_pages=max_pages, raise_errors=True)
     except Exception as e:
         logger.error(f"PyMuPDF failed to extract text from {file_path}: {e}", exc_info=True)
         update_job_status(
@@ -87,11 +92,17 @@ def extract_pdf_task(self, task_job_id: int, file_path: str, max_pages: int = 10
         f"chars={char_count} | words={word_count} | duration={duration}s"
     )
 
+    text_path = default_storage.save_file(
+        extracted_text.encode("utf-8"),
+        f"{os.path.splitext(os.path.basename(file_path))[0]}.txt",
+    )
+
     meta = {
         "character_count": char_count,
         "word_count": word_count,
         "duration_seconds": duration,
         "file_name": os.path.basename(file_path),
+        "text_path": text_path,
     }
 
     update_job_status(
@@ -105,6 +116,8 @@ def extract_pdf_task(self, task_job_id: int, file_path: str, max_pages: int = 10
     return {
         "task_job_id": task_job_id,
         "status": "COMPLETED",
-        "extracted_text": extracted_text,
+        "extracted_text": extracted_text[:RESULT_PREVIEW_CHARS],
+        "extracted_text_truncated": char_count > RESULT_PREVIEW_CHARS,
+        "text_path": text_path,
         "metadata": meta,
     }

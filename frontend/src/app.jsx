@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { ToastProvider, useToast } from './components/ui';
+import { pathFor } from './components/shell/nav';
 import { AppShell } from './components/AppShell';
 import AuthScreen from './components/AuthScreen';
 
@@ -53,12 +55,13 @@ export default function App() {
       {!session.token ? (
         <AuthScreen setToken={setToken} setRole={setRole} />
       ) : (
-        <AppShell 
-          token={session.token} 
-          setToken={setToken} 
-          role={session.role} 
-          setRole={setRole} 
-        />
+        <Routes>
+          <Route
+            path="/app/*"
+            element={<AppShell token={session.token} setToken={setToken} role={session.role} setRole={setRole} />}
+          />
+          <Route path="*" element={<Navigate to={pathFor('dashboard')} replace />} />
+        </Routes>
       )}
     </ToastProvider>
   );

@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import { useId } from 'react';
 
 /* ---------- Line / Area chart ---------- */
 export function LineChart({

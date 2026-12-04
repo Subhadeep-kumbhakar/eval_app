@@ -65,12 +65,12 @@ timeout /t 3 /nobreak >nul
 
 if "%LAUNCH_FRONTEND%"=="1" (
     if exist "%~dp0frontend\package.json" (
-        echo Opening Frontend App (http://localhost:5173)...
+        echo Opening Frontend App at http://localhost:5173
         start http://localhost:5173
     )
 )
 
-echo Opening FastAPI Interactive Docs (http://localhost:8000/docs)...
+echo Opening FastAPI Interactive Docs at http://localhost:8000/docs
 start http://localhost:8000/docs
 
 echo.

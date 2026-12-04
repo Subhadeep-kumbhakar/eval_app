@@ -1,8 +1,10 @@
 import chromadb
-from chromadb.config import Settings
 from config.settings import CHROMA_PERSIST_DIR
 from rag.embeddings import embed_texts
+import logging
 import os
+
+logger = logging.getLogger("eval_app.rag.vector_store")
 
 _client = None
 
@@ -63,7 +65,16 @@ def query_collection(collection_name: str, query_text: str, n_results: int = 5) 
     Returns:
         List of dicts with 'text', 'source', 'score' keys.
     """
-    collection = create_collection(collection_name)
+    # Read-only lookup: never create an empty collection as a side effect of a query.
+    client = get_chroma_client()
+    try:
+        collection = client.get_collection(name=collection_name)
+    except Exception as e:
+        logger.info("Vector collection %r not found; no RAG context: %s", collection_name, e)
+        return []
+    if collection.count() == 0:
+        return []
+    n_results = min(n_results, collection.count())
     query_embedding = embed_texts([query_text])
 
     results = collection.query(
@@ -89,5 +100,5 @@ def delete_collection(collection_name: str):
     client = get_chroma_client()
     try:
         client.delete_collection(collection_name)
-    except ValueError:
-        pass
+    except Exception as e:
+        logger.info("Vector collection %r not deleted (probably absent): %s", collection_name, e)

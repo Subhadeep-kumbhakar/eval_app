@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { X, Flag, ChevronLeft, ChevronRight, CheckCircle2, Clock, FileText, AlertCircle } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, CheckCircle2, Clock, FileText } from 'lucide-react';
 import API from '../api';
-import { Button, Badge, TypeBadge, Modal, useToast } from './ui';
+import { Badge, TypeBadge, useToast } from './ui';
+import MathText from './MathText';
 
 export default function ExamTaking({ exam, onExit, onSubmitted }) {
   const toast = useToast();
@@ -20,11 +21,12 @@ export default function ExamTaking({ exam, onExit, onSubmitted }) {
       return {};
     }
   });
-  const [flagged, setFlagged] = useState({});
-  const [timeLeft, setTimeLeft] = useState((exam.duration || 45) * 60);
+  const [timeLeft, setTimeLeft] = useState((exam.duration_minutes || exam.duration || 45) * 60);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [started, setStarted] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const autoSubmittedRef = useRef(false);
   const [savedAt, setSavedAt] = useState(null);
 
   const q = questions[idx];
@@ -59,13 +61,25 @@ export default function ExamTaking({ exam, onExit, onSubmitted }) {
   const currentAnswer = q ? (answers[String(q.id || q.question_number)] || '') : '';
   const urgent = timeLeft <= 300;
 
+  // The server owns the clock: starting creates (or resumes) a timed attempt.
+  const handleStart = async () => {
+    setStarting(true);
+    try {
+      const res = await API.startAttempt(exam.id);
+      setTimeLeft(Math.max(0, Number(res.data?.remaining_seconds) || 0));
+      setStarted(true);
+    } catch (err) {
+      const msg = err.response?.data?.detail || 'Could not start the exam. Please try again.';
+      toast.push(msg, 'error');
+    } finally {
+      setStarting(false);
+    }
+  };
+
   const handleSubmit = async () => {
     setSubmitting(true);
     try {
-      await API.post('/submissions/', { 
-        exam_id: Number(exam.id) || exam.id, 
-        answers 
-      });
+      await API.submitAnswers(Number(exam.id), answers);
       localStorage.removeItem(storageKey);
       toast.push('Exam submitted successfully! AI evaluation complete. ✨', 'success');
       onSubmitted();
@@ -76,6 +90,15 @@ export default function ExamTaking({ exam, onExit, onSubmitted }) {
       toast.push(msg, 'error');
     }
   };
+
+  // Auto-submit when the time runs out.
+  useEffect(() => {
+    if (started && timeLeft <= 0 && !submitting && !autoSubmittedRef.current) {
+      autoSubmittedRef.current = true;
+      toast.push('Time is up. Submitting your answers…', 'info');
+      handleSubmit();
+    }
+  }, [started, timeLeft, submitting]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!started) {
     return (
@@ -101,7 +124,7 @@ export default function ExamTaking({ exam, onExit, onSubmitted }) {
               <div className="text-[11px] text-[#969E99] font-sans">Questions</div>
             </div>
             <div className="p-3.5 rounded-2xl bg-[#FAF8F5] border border-[#E7E4DC]">
-              <div className="font-serif text-2xl font-bold text-[#16382C]">{exam.duration || 45}m</div>
+              <div className="font-serif text-2xl font-bold text-[#16382C]">{exam.duration_minutes || exam.duration || 45}m</div>
               <div className="text-[11px] text-[#969E99] font-sans">Duration</div>
             </div>
             <div className="p-3.5 rounded-2xl bg-[#FAF8F5] border border-[#E7E4DC]">
@@ -112,10 +135,11 @@ export default function ExamTaking({ exam, onExit, onSubmitted }) {
 
           <div className="pt-2 flex flex-col gap-2.5">
             <button
-              onClick={() => setStarted(true)}
+              onClick={handleStart}
+              disabled={starting}
               className="w-full bg-[#E05D38] hover:bg-[#C94B27] text-white py-3.5 rounded-xl font-medium text-sm transition-all shadow-sm cursor-pointer"
             >
-              Begin Examination
+              {starting ? 'Starting…' : 'Begin Examination'}
             </button>
             <button
               onClick={onExit}
@@ -238,7 +262,7 @@ export default function ExamTaking({ exam, onExit, onSubmitted }) {
               {/* Question Statement */}
               <div className="bg-white border border-[#E7E4DC] rounded-3xl p-6 sm:p-8 shadow-sm">
                 <p className="font-serif text-xl sm:text-2xl text-[#1C2421] leading-relaxed">
-                  {q.question_text}
+                  <MathText text={q.question_text} />
                 </p>
 
                 {/* Input Controls */}
@@ -266,7 +290,7 @@ export default function ExamTaking({ exam, onExit, onSubmitted }) {
                             >
                               {String.fromCharCode(65 + oIdx)}
                             </span>
-                            <span className="flex-1">{opt}</span>
+                            <span className="flex-1"><MathText text={opt} /></span>
                           </button>
                         );
                       })}

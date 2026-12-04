@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Moon, Sun, Shrink, Bell, User as UserIcon, ShieldCheck, Palette } from 'lucide-react';
+import { useState } from 'react';
+import { Moon, Sun, Bell, User as UserIcon, ShieldCheck, Palette } from 'lucide-react';
 import { Card, Badge, Button, SectionTitle } from './ui';
 
 export function Settings({ theme, setTheme, compact, setCompact }) {
@@ -38,7 +38,7 @@ export function Settings({ theme, setTheme, compact, setCompact }) {
           onClick={() => setCompact((c) => !c)}
         >
           <div className="flex items-center gap-3">
-            <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: 'var(--surface-3)', color: 'var(--text-2)' }}><User size={16} /></span>
+            <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: 'var(--surface-3)', color: 'var(--text-2)' }}><UserIcon size={16} /></span>
             <div>
               <div className="text-[13.5px] font-semibold">Compact mode</div>
               <div className="text-[12px] text-muted">Reduce spacing for a denser layout.</div>
@@ -60,7 +60,7 @@ export function Settings({ theme, setTheme, compact, setCompact }) {
       </Card>
 
       <Card className="p-6 mb-5">
-        <div className="flex items-center gap-3 mb-4"><span className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}><User size={16} /></span><SectionTitle title="Profile" /></div>
+        <div className="flex items-center gap-3 mb-4"><span className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }}><UserIcon size={16} /></span><SectionTitle title="Profile" /></div>
         <div className="space-y-3.5">
           <Field label="Display name"><input className="input" defaultValue="Sarah Mitchell" /></Field>
           <Field label="Email address"><input className="input" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
@@ -79,6 +79,23 @@ export function Settings({ theme, setTheme, compact, setCompact }) {
           <Button variant="danger">Sign out everywhere</Button>
         </div>
       </Card>
+    </div>
+  );
+}
+
+function SettingRow({ icon: Icon, label, detail, control }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center gap-3">
+        <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: 'var(--surface-3)', color: 'var(--text-2)' }}>
+          <Icon size={16} />
+        </span>
+        <div>
+          <div className="text-[13.5px] font-semibold">{label}</div>
+          <div className="text-[12px] text-muted">{detail}</div>
+        </div>
+      </div>
+      {control}
     </div>
   );
 }

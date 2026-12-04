@@ -1,6 +1,16 @@
-import React, { useMemo, useState } from 'react';
-import { Download, Sparkles, ClipboardCheck, AlertCircle, CheckCircle, XCircle, Clock, User, Award, Check, AlertTriangle, Lightbulb } from 'lucide-react';
-import { Card, Badge, Button, TypeBadge, EmptyState, SectionTitle } from './ui';
+import { useMemo, useState } from 'react';
+import {
+  Download,
+  Sparkles,
+  ClipboardCheck,
+  AlertCircle,
+  CheckCircle,
+  XCircle,
+  Check,
+  AlertTriangle,
+  Lightbulb,
+} from 'lucide-react';
+import { Card, Badge, Button, TypeBadge, EmptyState } from './ui';
 import { Donut } from './charts';
 
 export default function Results({ exams, submissions, role }) {
@@ -112,7 +122,7 @@ export default function Results({ exams, submissions, role }) {
   );
 }
 
-function ResultDetail({ sub, exam, role }) {
+function ResultDetail({ sub, exam }) {
   const total = exam?.total_marks || 50;
   const score = Number(sub.total_score || 0);
   const pct = total > 0 ? Math.min(100, Math.round((score / total) * 100)) : 0;

@@ -1,6 +1,15 @@
 import os
-import pytest
 from pathlib import Path
+
+# Point every engine at the test database BEFORE any api.* import, so nothing
+# (module-level engine creation, startup hooks) can touch the dev database.
+UPLOADS_DIR = Path(__file__).resolve().parent.parent / "uploads"
+UPLOADS_DIR.mkdir(exist_ok=True)
+TEST_DB_PATH = UPLOADS_DIR / "test_eval.db"
+TEST_DATABASE_URL = f"sqlite:///{TEST_DB_PATH.as_posix()}"
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -11,14 +20,12 @@ from api.models import Teacher, TaskJob
 from api.security import hash_password, create_access_token
 from tasks.celery_app import celery_app
 
-# Use isolated SQLite database for testing
-TEST_DB_PATH = Path(__file__).resolve().parent / "test_eval.db"
-TEST_DATABASE_URL = f"sqlite:///{TEST_DB_PATH}"
-
+# Isolated SQLite database for testing in uploads directory (always writable)
 test_engine = create_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 
 # Patch SessionLocal and engine in api.database so get_task_db_session uses test_engine
+assert "eval_app_v2.db" not in str(api.database.engine.url), "tests must never use the dev database"
 api.database.engine = test_engine
 api.database.SessionLocal = TestingSessionLocal
 

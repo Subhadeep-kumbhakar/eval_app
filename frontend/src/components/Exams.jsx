@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { Plus, Eye, Play, FileText, Clock, ListChecks, Sparkles, Search, ArrowRight } from 'lucide-react';
-import { Card, Badge, Button, Skeleton, EmptyState, DifficultyBadge, SectionTitle } from './ui';
+import { useMemo, useState } from 'react';
+import { Plus, FileText, Search, ArrowRight } from 'lucide-react';
+import { Card, Badge, Button, Skeleton, EmptyState } from './ui';
 
 export function ExamsGrid({ exams, role, loading, onView, onStart, onCreate }) {
   const [q, setQ] = useState('');
@@ -92,7 +92,7 @@ export function ExamCard({ exam, index = '01', role, onView, onStart }) {
         <div className="flex items-center gap-3 mt-3 text-xs text-[#616B66]">
           <span>{exam.subject || 'Academics'}</span>
           <span className="text-[#E7E4DC]">·</span>
-          <span>{exam.duration || 45} mins</span>
+          <span>{exam.duration_minutes || exam.duration || 45} mins</span>
         </div>
       </div>
 

@@ -160,10 +160,24 @@ def test_complete_class_exam_access_control(client, auth_setup, db_session):
     res = client.post("/submissions/", json=submit_payload, headers=h_s2)
     assert res.status_code in (403, 404), f"Expected 403 or 404, got {res.status_code}"
 
-    # Student 1 submits Exam A -> authorized and successful
+    # Student 2 cannot start a timed attempt either
+    assert client.post(f"/submissions/start/{exam_a_id}", headers=h_s2).status_code in (403, 404)
+
+    # Submitting without starting an attempt is rejected
+    res = client.post("/submissions/", json=submit_payload, headers=h_s1)
+    assert res.status_code == 400, res.text
+
+    # Student 1 starts the timed attempt, then submits Exam A -> authorized and successful
+    res_start = client.post(f"/submissions/start/{exam_a_id}", headers=h_s1)
+    assert res_start.status_code == 200, res_start.text
+    assert res_start.json()["remaining_seconds"] > 0
     res_s1_sub = client.post("/submissions/", json=submit_payload, headers=h_s1)
     assert res_s1_sub.status_code == 201, res_s1_sub.text
     sub_id = res_s1_sub.json()["id"]
+
+    # Default max_attempts is 1: a second start or submit is refused
+    assert client.post(f"/submissions/start/{exam_a_id}", headers=h_s1).status_code == 409
+    assert client.post("/submissions/", json=submit_payload, headers=h_s1).status_code == 409
 
     # Teacher Results Security:
     # Teacher A can view results for Exam A
