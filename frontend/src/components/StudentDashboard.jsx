@@ -1,9 +1,9 @@
-import React, { useMemo } from 'react';
-import { Play, ClipboardCheck, Clock, Target, BookOpen, Sparkles, ArrowRight, CheckCircle2 } from 'lucide-react';
-import { Card, Badge, Button, SectionTitle, Skeleton, EmptyState } from './ui';
+import { useMemo } from 'react';
+import { ClipboardCheck, BookOpen } from 'lucide-react';
+import { Button, SectionTitle, Skeleton, EmptyState } from './ui';
 import { ExamCard } from './Exams';
 
-export default function StudentDashboard({ exams, submissions, loading, onStart, onResults, practiceOnly }) {
+export default function StudentDashboard({ exams, submissions, loading, onStart, onResults }) {
   const list = exams || [];
   const subs = submissions || [];
 

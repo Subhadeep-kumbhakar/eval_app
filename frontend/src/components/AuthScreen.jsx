@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { Compass, ArrowRight, ShieldCheck, Sparkles, BookOpenCheck, Check, User, BookOpen } from 'lucide-react';
+import { useState } from 'react';
+import { Compass, ArrowRight, User, BookOpen } from 'lucide-react';
 import API from '../api';
-import { Button, useToast, Badge } from './ui';
+import { useToast } from './ui';
 
 export default function AuthScreen({ setToken, setRole }) {
   const toast = useToast();

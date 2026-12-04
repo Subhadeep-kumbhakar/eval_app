@@ -1,15 +1,12 @@
-import React, { useMemo, useState } from 'react';
-import { 
-  X, FileText, Sparkles, Download, CheckCircle2, 
-  HelpCircle, Compass, BookOpen, Layers, Clock, Award
-} from 'lucide-react';
-import { Button, Badge, TypeBadge, DifficultyBadge, EditorialCallout, SegmentedTabs } from './ui';
-import { Donut } from './charts';
+import { useMemo, useState } from 'react';
+import { X, Download, CheckCircle2, Compass, Clock } from 'lucide-react';
+import { Button, Badge, DifficultyBadge, EditorialCallout, SegmentedTabs } from './ui';
+
+import MathText from './MathText';
 
 export default function ExamPaper({ exam, onClose }) {
-  const [questions, setQuestions] = useState(exam.questions || []);
+  const [questions] = useState(exam.questions || []);
   const [activeSection, setActiveSection] = useState('all');
-  const [gen, setGen] = useState(false);
 
   const sorted = useMemo(
     () => [...questions].sort((a, b) => a.question_number - b.question_number),
@@ -60,7 +57,7 @@ export default function ExamPaper({ exam, onClose }) {
           <div className="flex items-center gap-2 sm:gap-3">
             <Badge tone="neutral" className="hidden sm:inline-flex gap-1.5">
               <Clock size={13} className="text-[#616B66]" />
-              {exam.duration || 45} mins
+              {exam.duration_minutes || exam.duration || 45} mins
             </Badge>
             <Badge tone="neutral" className="hidden md:inline-flex">
               {totalMarks} marks
@@ -187,7 +184,7 @@ export default function ExamPaper({ exam, onClose }) {
                       </div>
 
                       <h4 className="font-serif text-lg font-medium text-[#1C2421] leading-snug mb-3">
-                        {q.question_text}
+                        <MathText text={q.question_text} />
                       </h4>
 
                       {/* Options for MCQ */}
@@ -205,7 +202,7 @@ export default function ExamPaper({ exam, onClose }) {
                                 }`}
                               >
                                 <span className="font-mono font-bold shrink-0">{String.fromCharCode(65 + i)}.</span>
-                                <span>{opt}</span>
+                                <span><MathText text={opt} /></span>
                                 {isCorrect && <CheckCircle2 size={13} className="ml-auto text-[#16382C] shrink-0" />}
                               </div>
                             );

@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
-import { Sparkles, TrendingUp, Target, Award, BarChart3 } from 'lucide-react';
-import { Card, Badge, SectionTitle, Button } from './ui';
+import { useMemo } from 'react';
+
+import { Badge } from './ui';
 import { Donut, LineChart } from './charts';
 
 export default function Analytics({ exams, submissions, student }) {

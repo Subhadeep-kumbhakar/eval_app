@@ -1,155 +1,85 @@
 import os
 import json
 import re
+import logging
 from pathlib import Path
 from google import genai
 from google.genai import types
 from dotenv import load_dotenv
-from typing import Optional, Dict, Any
+from generation.llm_client import candidate_models
+
+logger = logging.getLogger("eval_app.generation.gemini")
 
 # Load .env file
 env_path = Path(__file__).resolve().parent.parent / ".env"
 load_dotenv(dotenv_path=env_path)
 
-CANDIDATE_MODELS = [
-    "gemini-3.5-flash",
-    "gemini-3.5-flash-lite",
-    "gemini-3.6-flash",
-    "gemini-flash-latest",
-]
+
+from typing import Optional, Dict, Any
 
 
-def generate_deterministic_fallback_questions(
-    context_text: str,
-    title: str = "Midterm Exam",
-    num_mcq: int = 3,
-    num_fill: int = 2,
-    num_sub: int = 2,
-    strictness: str = "medium",
-    blueprint: Optional[Dict[str, Any]] = None,
-) -> list:
-    """Generates structured syllabus/blueprint-aware questions deterministically
-    when Gemini API quotas or network calls are temporarily unavailable.
-    Guarantees that exam generation never fails.
+def build_pattern_profile_instructions(pattern_profile: Optional[Dict[str, Any]]) -> str:
+    """Turn a UniversityPatternProfile payload into prompt instructions.
+
+    Accepts either the task's wrapper ({"university", "subject", "profile_data": {...}})
+    or the bare profile_data dict. Returns "" when there is nothing to apply.
     """
-    print("[*] Using deterministic fallback question synthesis...")
-    questions = []
-    q_num = 1
+    if not pattern_profile or not isinstance(pattern_profile, dict):
+        return ""
+    data = pattern_profile.get("profile_data") or pattern_profile
+    if not isinstance(data, dict):
+        return ""
 
-    # Extract topics or phrases from context text
-    raw_lines = [line.strip() for line in (context_text or "").splitlines() if len(line.strip()) > 25]
-    topics_from_context = []
-    for line in raw_lines[:25]:
-        words = [w.strip(":,.;()\"'") for w in line.split() if len(w) > 3]
-        if len(words) >= 2:
-            topics_from_context.append(" ".join(words[:4]))
-    if not topics_from_context:
-        topics_from_context = ["Core Concepts", "Theoretical Foundations", "Practical Applications", "Problem Solving"]
+    university = pattern_profile.get("university") or data.get("university") or "the university"
+    subject = pattern_profile.get("subject") or data.get("subject") or "this subject"
+    lines = [f"- Mirror the examination style of {university} for {subject}."]
 
-    # Retrieve question requirements from blueprint (supporting both keys)
-    q_reqs = []
-    if blueprint:
-        q_reqs = blueprint.get("questions") or blueprint.get("question_requirements") or []
+    def _fmt_dist(dist):
+        if not isinstance(dist, dict) or not dist:
+            return ""
+        return ", ".join(f"{k}: {v}%" for k, v in sorted(dist.items(), key=lambda kv: -float(kv[1] or 0)))
 
-    if q_reqs:
-        for idx, item in enumerate(q_reqs, 1):
-            tp = item.get("topic") or topics_from_context[idx % len(topics_from_context)]
-            qtype = (item.get("question_type") or item.get("archetype") or "subjective").lower()
-            diff = item.get("difficulty") or strictness
-            marks = float(item.get("marks") or 5.0)
-            guidance = item.get("guidance") or ""
+    if data.get("overall_university_style"):
+        lines.append(f"- Overall style: {data['overall_university_style']}")
+    qtypes = _fmt_dist(data.get("question_type_distribution"))
+    if qtypes:
+        lines.append(f"- Question type mix to approximate: {qtypes}.")
+    diffs = _fmt_dist(data.get("difficulty_distribution"))
+    if diffs:
+        lines.append(f"- Difficulty mix to approximate: {diffs}.")
+    blooms = _fmt_dist(data.get("cognitive_level_distribution"))
+    if blooms:
+        lines.append(f"- Cognitive (Bloom) level mix to approximate: {blooms}.")
+    ratio = data.get("theory_vs_problem_ratio") or {}
+    if isinstance(ratio, dict) and ratio:
+        lines.append(
+            f"- Theory vs problem-solving balance: {ratio.get('theory_percentage', 50)}% theory, "
+            f"{ratio.get('problem_solving_percentage', 50)}% problem-solving."
+        )
+    topics = data.get("frequently_asked_topics") or []
+    topic_names = [t.get("topic") for t in topics if isinstance(t, dict) and t.get("topic")][:8]
+    if topic_names:
+        lines.append(f"- Prioritise frequently examined topics when the material covers them: {', '.join(topic_names)}.")
+    for pattern in (data.get("recurring_conceptual_patterns") or [])[:5]:
+        lines.append(f"- Recurring pattern: {pattern}")
+    if data.get("internal_choice_patterns"):
+        lines.append(f"- Internal choice: {data['internal_choice_patterns']}")
+    sections = data.get("section_structure") or []
+    for sec in sections[:6]:
+        if isinstance(sec, dict) and sec.get("section_name"):
+            lines.append(
+                f"- Section '{sec.get('section_name')}': {sec.get('instructions', '')} "
+                f"({sec.get('question_count', '?')} questions x {sec.get('marks_per_question', '?')} marks)."
+            )
+    lines.append("- Learn only the style and structure; never copy questions from past papers.")
+    return "\n".join(lines)
 
-            if "mcq" in qtype:
-                questions.append({
-                    "question_type": "mcq",
-                    "question_text": f"Which of the following statements is correct regarding {tp}?",
-                    "options": [
-                        f"A. {tp} provides deterministic behavior under bounded constraints.",
-                        f"B. {tp} cannot be evaluated in finite polynomial time.",
-                        f"C. {tp} operates strictly without any state transitions.",
-                        f"D. None of the above statements are accurate.",
-                    ],
-                    "correct_answer": f"A. {tp} provides deterministic behavior under bounded constraints.",
-                    "marks": marks or 2.0,
-                    "topic": tp,
-                    "difficulty": diff,
-                    "question_number": q_num,
-                })
-            elif "fill" in qtype or "blank" in qtype:
-                questions.append({
-                    "question_type": "fill_blanks",
-                    "question_text": f"In the formal study of {tp}, the primary operational invariant is defined as ______.",
-                    "options": [],
-                    "correct_answer": "Formal Specification",
-                    "marks": marks or 3.0,
-                    "topic": tp,
-                    "difficulty": diff,
-                    "question_number": q_num,
-                })
-            else:
-                prompt_label = "Design and construct" if ("construction" in qtype or "design" in qtype) else "Explain in detail and analyze"
-                questions.append({
-                    "question_type": "subjective",
-                    "question_text": f"{prompt_label} the solution for {tp}. {guidance} Provide complete technical justifications and diagrams where applicable.",
-                    "options": [],
-                    "correct_answer": f"Model Answer for {tp}:\n1. Formal definition and governing equations.\n2. Step-by-step structural derivation or state diagram.\n3. Analysis of complexity and boundary correctness.",
-                    "marks": marks or 5.0,
-                    "topic": tp,
-                    "difficulty": diff,
-                    "question_number": q_num,
-                })
-            q_num += 1
-    else:
-        # Standard distribution fallback
-        for i in range(num_mcq):
-            tp = topics_from_context[i % len(topics_from_context)]
-            questions.append({
-                "question_type": "mcq",
-                "question_text": f"Which principle best describes {tp} in the context of this subject?",
-                "options": [
-                    f"A. Fundamental structural property of {tp}.",
-                    f"B. Arbitrary unconstrained transition function.",
-                    f"C. Deprecated historical notation.",
-                    f"D. Random heuristic approximation.",
-                ],
-                "correct_answer": f"A. Fundamental structural property of {tp}.",
-                "marks": 2.0,
-                "topic": tp,
-                "difficulty": strictness,
-                "question_number": q_num,
-            })
-            q_num += 1
 
-        for i in range(num_fill):
-            tp = topics_from_context[(i + num_mcq) % len(topics_from_context)]
-            questions.append({
-                "question_type": "fill_blanks",
-                "question_text": f"The primary operational rule governing {tp} is designated as ______.",
-                "options": [],
-                "correct_answer": "Invariant Condition",
-                "marks": 3.0,
-                "topic": tp,
-                "difficulty": strictness,
-                "question_number": q_num,
-            })
-            q_num += 1
+FALLBACK_SOURCE = "fallback_template"
 
-        for i in range(num_sub):
-            tp = topics_from_context[(i + num_mcq + num_fill) % len(topics_from_context)]
-            questions.append({
-                "question_type": "subjective",
-                "question_text": f"Discuss the theoretical foundation and analytical properties of {tp}. Detail its operational significance with illustrative examples.",
-                "options": [],
-                "correct_answer": f"Model Answer: Comprehensive exposition of {tp} covering: (a) definitions and axioms, (b) derivation of key relations, (c) edge case handling and error bounds.",
-                "marks": 5.0,
-                "topic": tp,
-                "difficulty": strictness,
-                "question_number": q_num,
-            })
-            q_num += 1
 
-    print(f"[+] Deterministic fallback produced {len(questions)} questions.")
-    return questions
+def is_fallback_question(q: Dict[str, Any]) -> bool:
+    return isinstance(q, dict) and q.get("generation_source") == FALLBACK_SOURCE
 
 
 def generate_exam_from_text(
@@ -160,50 +90,54 @@ def generate_exam_from_text(
     num_sub: int = 2,
     strictness: str = "medium",
     blueprint: Optional[Dict[str, Any]] = None,
+    pattern_profile: Optional[Dict[str, Any]] = None,
+    structured_doc: Optional[Any] = None,
+    **kwargs,
 ) -> list:
-    """Uses Gemini to synthesize structured exam questions from PDF text.
+    """Uses Gemini to synthesize structured exam questions from PDF text and multimodal elements.
     If a blueprint is supplied, it strictly adheres to the requested archetypes, topics, and constraints.
+    If a university pattern profile is supplied, it mirrors that university's exam style.
     Otherwise, it falls back to standard MCQ, fill-in-the-blanks, and subjective distributions.
-    Includes multi-model fallback and deterministic synthesis if quotas are exhausted.
     """
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if not api_key:
-        print("[-] Error: GEMINI_API_KEY is missing from .env. Using fallback generator.")
-        return generate_deterministic_fallback_questions(
-            context_text=context_text,
-            title=title,
-            num_mcq=num_mcq,
-            num_fill=num_fill,
-            num_sub=num_sub,
-            strictness=strictness,
-            blueprint=blueprint,
-        )
+        logger.error("GEMINI_API_KEY is missing; cannot generate an exam")
+        return []
 
     try:
         client = genai.Client(api_key=api_key)
-        sample_context = context_text[:15000] if context_text else "General Course Material"
+        if structured_doc and hasattr(structured_doc, "to_prompt_context"):
+            sample_context = structured_doc.to_prompt_context(max_chars=20000)
+        else:
+            sample_context = context_text[:15000] if context_text else "General Course Material"
 
-        # Check blueprint questions
-        q_reqs = []
-        if blueprint:
-            q_reqs = blueprint.get("questions") or blueprint.get("question_requirements") or []
+        pattern_str = build_pattern_profile_instructions(pattern_profile)
+        pattern_section = (
+            f"""
+            UNIVERSITY EXAM PATTERN (from analysed previous-year papers):
+            {pattern_str}
+            The explicit question counts, types and marks above take priority over this pattern.
+            """
+            if pattern_str
+            else ""
+        )
 
-        if q_reqs:
+        if blueprint and blueprint.get("question_requirements"):
             # Construct blueprint-driven prompt
+            q_reqs = blueprint.get("question_requirements", [])
             global_reqs = blueprint.get("global_requirements", {})
             
             blueprint_instructions = []
             for i, q in enumerate(q_reqs, 1):
                 cnt = q.get("count") or 1
                 tp = q.get("topic") or "General"
-                qtype = q.get("question_type") or q.get("archetype") or "subjective"
+                qtype = q.get("question_type") or "subjective"
                 diff = q.get("difficulty") or strictness
                 m = q.get("marks") or (10.0 if "10" in str(q) else 5.0)
                 unit_info = f" from Unit {q.get('unit')}" if q.get("unit") else ""
                 bloom_info = f" at {q.get('bloom_level')} cognitive level" if q.get("bloom_level") else ""
-                guidance_info = f". Specific guidance: {q.get('guidance')}" if q.get("guidance") else ""
                 blueprint_instructions.append(
-                    f"- Item {i}: Generate {cnt} question(s) on topic '{tp}'{unit_info}. Archetype/Type: '{qtype}'{bloom_info}. Difficulty: '{diff}'. Marks per question: {m}{guidance_info}."
+                    f"- Item {i}: Generate {cnt} question(s) on topic '{tp}'{unit_info}. Archetype/Type: '{qtype}'{bloom_info}. Difficulty: '{diff}'. Marks per question: {m}."
                 )
 
             global_constraints = []
@@ -239,6 +173,7 @@ def generate_exam_from_text(
 
             GLOBAL PAPER CONSTRAINTS:
             {constraints_str}
+            {pattern_section}
 
             CRITICAL RULES:
             - For any MCQ archetype, provide exactly 4 options prefixed with letters A, B, C, D and indicate the single correct answer.
@@ -272,6 +207,7 @@ def generate_exam_from_text(
             - Generate exactly {num_fill} Fill in the Blanks questions [3 marks each, question MUST contain '______']
             - Generate exactly {num_sub} Subjective questions [5 marks each, with model answer key]
             - Difficulty / Strictness: {strictness}
+            {pattern_section}
 
             You MUST return ONLY a valid JSON array of question objects matching this schema:
             [
@@ -308,13 +244,11 @@ def generate_exam_from_text(
             ]
             """
 
-        print("[*] Requesting Gemini for exam synthesis...")
-        response = None
-        last_error = None
 
-        for model_name in CANDIDATE_MODELS:
+        questions = None
+        for model_name in candidate_models():
             try:
-                print(f"[*] Trying model: {model_name}...")
+                logger.info("Requesting Gemini model %s for exam synthesis", model_name)
                 response = client.models.generate_content(
                     model=model_name,
                     contents=prompt,
@@ -324,37 +258,23 @@ def generate_exam_from_text(
                     ),
                 )
                 if response and response.text:
-                    print(f"[+] Model {model_name} succeeded!")
-                    break
+                    text = response.text.strip()
+                    text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.MULTILINE)
+                    text = re.sub(r"\s*```$", "", text, flags=re.MULTILINE)
+                    parsed = json.loads(text)
+                    if isinstance(parsed, list) and len(parsed) > 0:
+                        questions = parsed
+                        logger.info("Generated %s AI questions via %s", len(questions), model_name)
+                        break
             except Exception as e:
-                print(f"[-] Model {model_name} error: {e}")
-                last_error = e
+                logger.warning("Gemini model %s failed: %s", model_name, e)
 
-        if not response or not response.text:
-            print(f"[-] All candidate models failed ({last_error}). Triggering deterministic fallback.")
-            return generate_deterministic_fallback_questions(
-                context_text=context_text,
-                title=title,
-                num_mcq=num_mcq,
-                num_fill=num_fill,
-                num_sub=num_sub,
-                strictness=strictness,
-                blueprint=blueprint,
-            )
+        if questions:
+            return questions
 
-        text = response.text.strip()
-        # Clean any potential markdown code blocks
-        text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.MULTILINE)
-        text = re.sub(r"\s*```$", "", text, flags=re.MULTILINE)
-
-        questions = json.loads(text)
-        print(f"[+] Generated {len(questions)} AI questions via Gemini!")
-        return questions
-
-    except Exception as e:
-        print(f"[-] Gemini Generation Error: {e}. Using deterministic fallback.")
+        logger.warning("All Gemini candidate models failed or exhausted quota; using template fallback questions")
         return generate_deterministic_fallback_questions(
-            context_text=context_text,
+            sample_context=sample_context,
             title=title,
             num_mcq=num_mcq,
             num_fill=num_fill,
@@ -362,3 +282,91 @@ def generate_exam_from_text(
             strictness=strictness,
             blueprint=blueprint,
         )
+
+    except Exception as e:
+        logger.exception("Gemini generation error: %s", e)
+        return generate_deterministic_fallback_questions(
+            sample_context=context_text,
+            title=title,
+            num_mcq=num_mcq,
+            num_fill=num_fill,
+            num_sub=num_sub,
+            strictness=strictness,
+            blueprint=blueprint,
+        )
+
+
+def generate_deterministic_fallback_questions(
+    sample_context: str,
+    title: str,
+    num_mcq: int = 3,
+    num_fill: int = 2,
+    num_sub: int = 2,
+    strictness: str = "medium",
+    blueprint: Optional[Dict[str, Any]] = None,
+) -> list:
+    """Deterministic fallback questions generation when Gemini quota is exhausted.
+
+    Every question is tagged generation_source="fallback_template" so callers can
+    tell the teacher these are templates, not AI-generated from their material.
+    """
+    questions = []
+    q_num = 1
+
+    # Extract some topic keywords from sample_context
+    raw_words = re.findall(r"\b[A-Z][a-z]{3,}\b", sample_context or "")
+    topics = list(dict.fromkeys(raw_words))[:8] or ["Core Concept", "Architecture", "Algorithm", "State Transition"]
+
+    # 1. MCQs
+    for i in range(num_mcq):
+        tp = topics[i % len(topics)]
+        questions.append({
+            "question_type": "mcq",
+            "question_text": f"Which of the following statements correctly characterizes the fundamental operation of {tp}?",
+            "options": [
+                f"A. {tp} performs deterministic execution under bounded state constraints.",
+                f"B. {tp} requires unbounded exponential time for all input domains.",
+                f"C. {tp} operates exclusively on randomized approximations.",
+                f"D. {tp} cannot be represented through formal state transitions.",
+            ],
+            "correct_answer": f"A. {tp} performs deterministic execution under bounded state constraints.",
+            "marks": 2.0,
+            "topic": tp,
+            "difficulty": strictness,
+            "question_number": q_num,
+        })
+        q_num += 1
+
+    # 2. Fill in the blanks
+    for i in range(num_fill):
+        tp = topics[(i + 2) % len(topics)]
+        questions.append({
+            "question_type": "fill_blanks",
+            "question_text": f"In theoretical foundations of {tp}, the primary transition condition is defined by ______.",
+            "options": [],
+            "correct_answer": "state transition mapping",
+            "marks": 3.0,
+            "topic": tp,
+            "difficulty": strictness,
+            "question_number": q_num,
+        })
+        q_num += 1
+
+    # 3. Subjective
+    for i in range(num_sub):
+        tp = topics[(i + 4) % len(topics)]
+        questions.append({
+            "question_type": "subjective",
+            "question_text": f"Provide a comprehensive technical analysis of {tp}. Detail its formal specification, transition equations, and proofs of correctness.",
+            "options": [],
+            "correct_answer": f"Model Answer: 1. Definition and formal specification of {tp}.\n2. State transition diagram and governing equations.\n3. Detailed proof of correctness and boundary constraints.",
+            "marks": 5.0,
+            "topic": tp,
+            "difficulty": strictness,
+            "question_number": q_num,
+        })
+        q_num += 1
+
+    for q in questions:
+        q["generation_source"] = FALLBACK_SOURCE
+    return questions

@@ -115,57 +115,29 @@ The teacher selects a strictness level that adjusts scoring thresholds:
 ## Project Structure
 
 ```
-evaluation/
-├── app.py                     # Streamlit entry point (multi-page)
-├── requirements.txt           # Python dependencies
-├── .env                       # API keys (OPENAI_API_KEY, etc.)
-├── README.md
-├── PROJECT_IDEAS.txt
-│
-├── config/
-│   └── settings.py            # App configuration, constants
-│
-├── database/
-│   ├── db.py                  # SQLite connection & setup
-│   ├── models.py              # User, Exam, Question, Submission schemas
-│   └── evaluation.db          # SQLite database file (auto-created)
-│
-├── auth/
-│   ├── teacher_auth.py        # Teacher registration/login logic
-│   └── student_auth.py        # Student registration/login logic
-│
-├── pdf_processing/
-│   ├── extractor.py           # PDF text extraction (pdfplumber)
-│   └── chunker.py             # Text chunking with LangChain
-│
-├── rag/
-│   ├── embeddings.py          # Embedding model setup
-│   ├── vector_store.py        # ChromaDB operations (store/query)
-│   └── retriever.py           # Retrieval logic for question generation
-│
-├── generation/
-│   ├── question_generator.py  # LLM-based question generation
-│   ├── prompts.py             # Prompt templates for each question type
-│   └── paper_builder.py       # Assembles final question paper
-│
-├── evaluation/
-│   ├── mcq_evaluator.py       # Exact match for MCQs
-│   ├── fill_evaluator.py      # Fuzzy match for fill-in-the-blanks
-│   ├── subjective_evaluator.py# Semantic similarity + LLM evaluation
-│   ├── scoring.py             # Marks aggregation & strictness logic
-│   └── feedback.py            # AI feedback generation
-│
-├── pages/
-│   ├── 1_Teacher_Dashboard.py # Teacher-facing Streamlit pages
-│   ├── 2_Create_Exam.py       # PDF upload + exam config
-│   ├── 3_Generate_Paper.py    # Question generation page
-│   ├── 4_Student_Dashboard.py # Student-facing pages
-│   ├── 5_Take_Exam.py         # Answer submission
-│   └── 6_Results.py           # Marks & feedback display
-│
-└── utils/
-    ├── pdf_utils.py           # Helper functions for PDF handling
-    └── validators.py          # Input validation helpers
+eval_app/
+├── api/                        # FastAPI app
+│   ├── main.py                 # App, lifespan, middleware, error handlers
+│   ├── migrations.py           # create_all + hand-written column migrations
+│   ├── models.py / schemas.py  # SQLAlchemy models, Pydantic schemas
+│   ├── pagination.py           # Shared skip/limit dependency
+│   ├── logging_config.py       # Logging with request IDs
+│   ├── routers/                # Thin HTTP layer
+│   └── services/               # Business logic (raises ServiceError)
+├── tasks/                      # Celery tasks (PDF, embeddings, exam generation, patterns, grading)
+├── generation/                 # Gemini generation, validation, requirement parsing, pattern analysis
+│   └── llm_client.py           # Shared Gemini client + candidate models
+├── evaluation/                 # grading.py dispatches to MCQ / fill / subjective graders
+├── pdf_processing/             # Text + multimodal PDF extraction, chunking
+├── rag/                        # Embeddings + ChromaDB vector store
+├── storage/                    # File storage abstraction
+├── config/settings.py          # Chunking, Chroma, embedding, strictness settings
+├── frontend/                   # React + Vite + Tailwind + react-router (TypeScript-ready)
+│   └── src/
+│       ├── api.ts, types.ts    # Typed API client
+│       └── components/         # Pages; shell/, create-exam/, class-management/, university-pattern/
+├── nginx/                      # Reverse proxy for production
+└── tests/                      # pytest suite
 ```
 
 ---
@@ -174,15 +146,15 @@ evaluation/
 
 | Component          | Technology                              |
 |--------------------|-----------------------------------------|
-| **Frontend**       | Streamlit (multi-page app)              |
+| **Frontend**       | React 18 + Vite + Tailwind + react-router |
+| **API / Jobs**     | FastAPI + Celery + Redis                |
 | **Backend**        | Python 3.10+                            |
-| **LLM**           | OpenAI GPT-4 / Google Gemini / Ollama   |
+| **LLM**            | Google Gemini (`google-genai`), with rule-based fallbacks |
 | **Embeddings**     | sentence-transformers (`all-MiniLM-L6-v2`) |
 | **Vector Store**   | ChromaDB                                |
-| **RAG Framework**  | LangChain                               |
-| **PDF Parsing**    | pdfplumber                              |
-| **Database**       | SQLite                                  |
-| **Auth**           | streamlit-authenticator                 |
+| **PDF Parsing**    | PyMuPDF                                 |
+| **Database**       | SQLite (dev) / PostgreSQL (prod)        |
+| **Auth**           | JWT (HS256)                             |
 | **Fuzzy Matching** | rapidfuzz                               |
 
 ---

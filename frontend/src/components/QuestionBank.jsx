@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { Search, Star, Eye, Filter, Sparkles, Download, BookOpen } from 'lucide-react';
-import { Card, Badge, TypeBadge, DifficultyBadge, Button, EmptyState, Modal } from './ui';
+import { useMemo, useState } from 'react';
+import { Search, Eye, BookOpen } from 'lucide-react';
+import { Card, Badge, TypeBadge, EmptyState } from './ui';
 
 export default function QuestionBank({ exams }) {
   const allQuestions = useMemo(

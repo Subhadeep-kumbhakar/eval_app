@@ -214,7 +214,7 @@ def evaluate_subjective(
             if chunks:
                 extra_context = "\n---\n".join([c.get("text", "") for c in chunks if c.get("text")])
         except Exception as e:
-            logger.debug(f"ChromaDB retrieval skipped: {e}")
+            logger.warning("ChromaDB retrieval failed for collection %s: %s", collection_name, e)
 
     # Edge Case 2: Missing reference answer
     if not cleaned_reference:
@@ -226,7 +226,8 @@ def evaluate_subjective(
     if api_key:
         try:
             client = genai.Client(api_key=api_key)
-            model_name = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
+            from generation.llm_client import primary_model
+            model_name = primary_model()
 
             system_instruction = (
                 "You are an expert academic examiner. You evaluate student subjective answers "

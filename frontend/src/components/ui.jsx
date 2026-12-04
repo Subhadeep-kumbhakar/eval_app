@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useMemo } from 'react';
+import { createContext, useContext, useState, useCallback, useEffect, useMemo } from 'react';
 import { Loader2, CheckCircle2, Info, AlertTriangle, X } from 'lucide-react';
 import { cn } from './cn';
 
@@ -158,7 +158,7 @@ export function SegmentedTabs({ tabs = [], activeTab, onChange, className = "" }
   return (
     <div className={cn("w-full border border-[#E7E4DC] rounded-xl overflow-hidden bg-white grid", className)}
          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
-      {tabs.map((tab, idx) => {
+      {tabs.map((tab) => {
         const isActive = activeTab === tab.id;
         return (
           <button

@@ -44,9 +44,22 @@ class QuestionOut(BaseModel):
     topic: Optional[str] = ""
     difficulty: Optional[str] = "medium"
     question_number: Optional[int] = 1
+    # Phase 3: Validation & Quality Metadata
+    validation_status: Optional[str] = "VALID"
+    validation_score: Optional[float] = 1.0
+    validation_details: Optional[Dict[str, Any]] = None
+    regeneration_attempts: Optional[int] = 0
+    detected_duplicates: Optional[List[Any]] = []
 
     class Config:
         from_attributes = True
+
+
+class QuestionValidationResult(BaseModel):
+    valid: bool
+    score: float
+    issues: List[str] = []
+    suggestions: List[str] = []
 
 
 class ExamOut(BaseModel):
@@ -58,6 +71,10 @@ class ExamOut(BaseModel):
     num_fill_blanks: Optional[int] = 0
     num_subjective: Optional[int] = 0
     evaluation_strictness: Optional[str] = "medium"
+    multimodal_metadata: Optional[Dict[str, Any]] = None
+    pattern_profile_id: Optional[int] = None
+    duration_minutes: Optional[int] = 45
+    max_attempts: Optional[int] = 1
     created_at: Optional[datetime] = None
     questions: Optional[List[QuestionOut]] = []
 
@@ -92,6 +109,17 @@ class SubjectiveEvaluationDetail(BaseModel):
 class SubmissionCreate(BaseModel):
     exam_id: int
     answers: Dict[str, Any]
+
+
+class ExamAttemptOut(BaseModel):
+    attempt_id: int
+    exam_id: int
+    started_at: datetime
+    deadline: datetime
+    duration_minutes: int
+    remaining_seconds: int
+    attempts_used: int
+    max_attempts: int
 
 
 class StudentInfo(BaseModel):
@@ -271,4 +299,85 @@ class ParseRequirementsRequest(BaseModel):
 class ParseRequirementsResponse(BaseModel):
     blueprint: ExamBlueprint
     clarifications: List[str] = []
-
+
+
+# =============================================================================
+# PHASE 2: UNIVERSITY EXAM PATTERN ANALYZER SCHEMAS
+# =============================================================================
+
+class PreviousPaperCreate(BaseModel):
+    title: str
+    subject: str
+    university: str
+    semester: Optional[str] = None
+    year: Optional[int] = None
+    exam_type: Optional[str] = "Final"
+
+
+class PreviousPaperOut(BaseModel):
+    id: int
+    teacher_id: int
+    title: str
+    subject: str
+    university: str
+    semester: Optional[str] = None
+    year: Optional[int] = None
+    exam_type: str
+    filename: str
+    status: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class PaperQuestionClassified(BaseModel):
+    question_number: Optional[int] = None
+    section: Optional[str] = None
+    topic: str
+    unit: Optional[str] = None
+    marks: float = 5.0
+    question_type: str = "subjective"
+    difficulty: str = "medium"
+    bloom_level: str = "Understand"
+    archetype: str = "conceptual"
+    theory_vs_problem: str = "theory"  # 'theory', 'problem_solving', 'mixed'
+    internal_choice: Optional[bool] = False
+    choice_group: Optional[str] = None
+
+
+class PaperAnalysisOut(BaseModel):
+    id: int
+    paper_id: int
+    total_marks: float
+    duration_minutes: int
+    section_structure: List[Dict[str, Any]] = []
+    questions_data: List[Dict[str, Any]] = []
+    summary: Optional[str] = ""
+    analyzed_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class UniversityPatternProfileOut(BaseModel):
+    id: int
+    teacher_id: int
+    subject: str
+    university: str
+    paper_count: int
+    paper_ids: List[int] = []
+    profile_data: Dict[str, Any] = {}
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class AnalyzePapersRequest(BaseModel):
+    subject: str
+    university: str
+    paper_ids: Optional[List[int]] = None
+
+

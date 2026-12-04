@@ -15,8 +15,8 @@ def evaluate_fill_blank(student_answer: str, correct_answer: str,
     Returns:
         Dict with marks_awarded, feedback, confidence.
     """
-    student_clean = student_answer.strip().lower()
-    correct_clean = correct_answer.strip().lower()
+    student_clean = " ".join((student_answer or "").strip().lower().split())
+    correct_clean = " ".join((correct_answer or "").strip().lower().split())
 
     if not student_clean:
         return {
@@ -33,13 +33,16 @@ def evaluate_fill_blank(student_answer: str, correct_answer: str,
             "confidence": 1.0,
         }
 
-    # Fuzzy matching
+    # Fuzzy matching. partial_ratio is deliberately not used: it scores 100 whenever
+    # one string is a substring of the other, so a fragment such as "state" would
+    # earn full marks against "state transition mapping".
     ratio = fuzz.ratio(student_clean, correct_clean)
-    partial_ratio = fuzz.partial_ratio(student_clean, correct_clean)
     token_sort = fuzz.token_sort_ratio(student_clean, correct_clean)
 
-    best_score = max(ratio, partial_ratio, token_sort)
-    threshold = STRICTNESS_THRESHOLDS[strictness]["fill_blank_threshold"]
+    best_score = round(max(ratio, token_sort), 1)
+    level = (strictness or "medium").strip().lower()
+    thresholds = STRICTNESS_THRESHOLDS.get(level, STRICTNESS_THRESHOLDS["medium"])
+    threshold = thresholds["fill_blank_threshold"]
 
     if best_score >= threshold:
         # Scale marks based on how close the match is

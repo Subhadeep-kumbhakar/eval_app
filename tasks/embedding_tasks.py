@@ -203,7 +203,7 @@ def process_pdf_and_embed_pipeline_task(
     )
 
     try:
-        extracted_text = extract_text_from_pdf(file_path, max_pages=max_pages)
+        extracted_text = extract_text_from_pdf(file_path, max_pages=max_pages, raise_errors=True)
     except Exception as e:
         logger.error(f"PyMuPDF error: {e}", exc_info=True)
         update_job_status(

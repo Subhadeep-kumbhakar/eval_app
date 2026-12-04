@@ -3,14 +3,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# --- LLM Configuration ---
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini")
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
-
-# --- Model names ---
-GEMINI_MODEL = "gemini-1.5-flash"
-OPENAI_MODEL = "gpt-4o-mini"
+# Gemini model selection lives in generation/llm_client.py (GEMINI_MODEL, GEMINI_CANDIDATE_MODELS).
 
 # --- Embedding Configuration ---
 EMBEDDING_MODEL = "all-MiniLM-L6-v2"
@@ -22,8 +15,7 @@ CHUNK_OVERLAP = 200
 # --- ChromaDB ---
 CHROMA_PERSIST_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "chroma_db")
 
-# --- Database ---
-DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "database", "evaluation.db")
+# The database URL lives in api/database.py (DATABASE_URL).
 
 # --- Evaluation thresholds (similarity scores) ---
 STRICTNESS_THRESHOLDS = {
@@ -46,7 +38,3 @@ STRICTNESS_THRESHOLDS = {
         "partial_credit_floor": 0.0,
     },
 }
-
-# --- Upload limits ---
-MAX_PDF_SIZE_MB = 50
-MAX_PDFS_PER_EXAM = 10

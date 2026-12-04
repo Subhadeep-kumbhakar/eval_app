@@ -5,7 +5,6 @@ from api.database import get_task_db_session
 from api.models import TaskJob
 
 logger = logging.getLogger("eval_app.tasks")
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 
 
 def update_job_status(
